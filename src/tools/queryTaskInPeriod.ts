@@ -5,9 +5,9 @@ import { Value } from "typebox/value";
 
 import { makeTypeErrToolResult } from "#utils/toolArgParser.js";
 import { logger } from "#utils/logger.js";
+import { formatTask } from "#utils/query.js";
 
 import type { PodStore } from "#types/store.js";
-import type { Task } from "#types/task.js";
 
 const QuerySchema = Type.Object({
     limit: Type.Optional(
@@ -28,22 +28,6 @@ const QuerySchema = Type.Object({
         description: "The ending point of the period where the required tasks are started already."
     })
 });
-
-function formatTask(task: Task): { type: "text"; text: string } {
-    return {
-        type: "text" as const,
-        text: [
-            `ID: ${task.id}`,
-            `Title: ${task.title}`,
-            `Status: ${task.status}`,
-            `Description: ${task.description}`,
-            `Time Scope: ${task.time_scope}`,
-            `Start Date: ${task.start_date}`,
-            `Due Date: ${task.due_date}`,
-            `Created at: ${task.created_at}`
-        ].join("\n")
-    };
-}
 
 export function createQueryTaskInPeriodTool(store: PodStore): AgentTool<typeof QuerySchema> {
     return {

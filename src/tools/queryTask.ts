@@ -1,25 +1,17 @@
-import { UUID } from "node:crypto";
-
-import { Type } from "typebox";
+import { Static, Type } from "typebox";
 import { Value } from "typebox/value";
-import { Task, TaskStatus } from "#types/task.js";
 import { TextContent } from "@earendil-works/pi-ai";
 
 import { logger } from "#utils/logger.js";
 import { makeTypeErrToolResult } from "#utils/toolArgParser.js";
+import { formatTask } from "#utils/query.js";
 
+import { type QueryTaskOptions, TaskStatus } from "#types/task.js";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { PodStore } from "#types/store.js";
 
 const QuerySchema = Type.Object(
     {
-        id: Type.Optional(
-            Type.String({
-                format: "uuid",
-                description:
-                    "The exact uuid of the target task. Optional. Fallback to parameter query if not provided."
-            })
-        ),
         title: Type.Optional(
             Type.String({
                 // TODO: fuzzy find by task title
@@ -45,27 +37,15 @@ const QuerySchema = Type.Object(
     }
 );
 
-export const queryToolSystemPromptContribution = {
-    snippet: "Inspect stored task data.",
-    guidelines: [
-        "Use the query tool to inspect stored captures and tasks. ",
-        "The query tool only supports predefined read-only queries."
-    ]
-};
+function handleParams(params: Static<typeof QuerySchema>): QueryTaskOptions {
+    const title = params.title;
+    const limit = params.limit ?? 20;
+    const status = params.status;
 
-function formatTask(task: Task): { type: "text"; text: string } {
     return {
-        type: "text" as const,
-        text: [
-            `ID: ${task.id}`,
-            `Title: ${task.title}`,
-            `Status: ${task.status}`,
-            `Description: ${task.description}`,
-            `Time Scope: ${task.time_scope}`,
-            `Start Date: ${task.start_date}`,
-            `Due Date: ${task.due_date}`,
-            `Created at: ${task.created_at}`
-        ].join("\n")
+        title,
+        status,
+        limit
     };
 }
 
@@ -86,30 +66,21 @@ export function createQueryTaskTool(store: PodStore): AgentTool<typeof QuerySche
                 return errResult;
             }
 
-            const id = params.id;
-            const title = params.title;
-            const limit = params.limit ?? 20;
-            const status = params.status;
+            const queryOptions = handleParams(params);
 
             logger.info(
-                `[Toolcall Execution] <${id ? "queryTaskById" : "queryTask"}> starts with id=${id}, title=${title}, limit=${limit}, status=${status}`
+                `[Toolcall Execution] <queryTask> starts with title=${queryOptions.title}, limit=${queryOptions.limit}, status=${queryOptions.status}`
             );
 
             try {
                 // NOTE: id is validated as uuid by typebox
-                const tasks = id
-                    ? store.queryTaskById(id as UUID)
-                    : store.queryTasks({
-                          title,
-                          status,
-                          limit
-                      });
+                const tasks = store.queryTasks(queryOptions);
                 return {
                     content: [
                         { type: "text", text: `Found ${tasks.length} task(s):` },
                         ...tasks.map(formatTask)
                     ],
-                    details: { status, limit }
+                    details: queryOptions
                 };
             } catch (error: unknown) {
                 logger.error(error);
