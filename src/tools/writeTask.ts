@@ -1,6 +1,7 @@
-import { randomUUID, UUID } from "node:crypto";
+import { UUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
-import { Type } from "typebox";
+import { Static } from "typebox";
 import { Value } from "typebox/value";
 import { TextContent } from "@earendil-works/pi-ai";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
@@ -8,53 +9,86 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { logger } from "#utils/logger.js";
 import { makeTypeErrToolResult } from "#utils/toolArgParser.js";
 
-import { TaskStatus, TimeScope } from "#types/task.js";
-import { SourceType } from "#types/capture.js";
+import { IntervalTask, PointTask, Task, TaskStatus, TaskType, UndatedTask } from "#types/task.js";
+import { Capture, SourceType } from "#types/capture.js";
 import type { PodStore } from "#types/store.js";
 
-const WriteTaskSchema = Type.Object({
-    rawContent: Type.String({
-        minLength: 1,
-        description: "The user's original text. Preserve it without rewriting."
-    }),
-    sourceType: Type.Optional(
-        Type.Enum(SourceType, { minLength: 1, description: "Capture source, defaults to text." })
-    ),
-    title: Type.String({
-        minLength: 1,
-        description: "LLM-summarized task title."
-    }),
-    description: Type.Optional(
-        Type.String({
-            minLength: 1,
-            description: "LLM-summarized task description. Must originate from the user's input."
-        })
-    ),
-    timeScope: Type.Optional(
-        Type.Enum(TimeScope, {
-            default: TimeScope.Day,
-            description: "Time scope of the task. Defaults to 'day'."
-        })
-    ),
-    // FIXME: there's something wrong with this implementation
-    startDate: Type.Optional(
-        Type.String({
-            format: "date-time",
-            description: "Date & Time when the task starts. Can be empty."
-        })
-    ),
-    dueDate: Type.Optional(
-        Type.String({
-            format: "date-time",
-            description: "Date & Time when the task dues. Can be empty."
-        })
-    )
-});
+import { WriteTaskSchema } from "./schemas/writeTaskSchema.js";
+
+interface CaptureAndTask {
+    capture: Capture;
+    task: Task;
+}
+function handleParams(params: Static<typeof WriteTaskSchema>): CaptureAndTask {
+    const title = params.title.trim();
+    if (!title) throw new Error("A non-empty title is required for task captures.");
+
+    const rawContent = params.rawContent.trim();
+    if (!rawContent)
+        throw new Error("Raw content cannot be empty or whitespace for storing capture as a task.");
+    const sourceType = params.sourceType ?? SourceType.Text;
+
+    const captureId: UUID = randomUUID();
+    const taskId: UUID = randomUUID();
+
+    const description = params.description ? params.description.trim() : "";
+
+    const createdAt = Temporal.Now.instant().toString({ fractionalSecondDigits: 3 });
+
+    const capture: Capture = {
+        id: captureId,
+        rawContent,
+        sourceType,
+        createdAt
+    };
+
+    const taskShared = {
+        id: taskId,
+        title,
+        description,
+        status: TaskStatus.Pending,
+        createdAt: createdAt
+    };
+
+    switch (params.type) {
+        case TaskType.Interval:
+            const intervalTask: IntervalTask = {
+                ...taskShared,
+                type: params.type,
+                startDate: params.startDate,
+                dueDate: params.dueDate
+            };
+            return { capture, task: intervalTask };
+
+        case TaskType.Point:
+            const pointTask: PointTask = {
+                ...taskShared,
+                type: params.type,
+                dueDate: params.dueDate
+            };
+            return { capture, task: pointTask };
+
+        case TaskType.Undated:
+            const undatedTask: UndatedTask = {
+                ...taskShared,
+                type: params.type
+            };
+            return { capture, task: undatedTask };
+
+        default: {
+            // Compile error if TaskType ever gains a fourth member:
+            const _exhaustive: never = params;
+            throw new Error(
+                `Unknown task type: ${(_exhaustive as Static<typeof WriteTaskSchema>).type}`
+            );
+        }
+    }
+}
 
 export function createWriteTaskTool(store: PodStore): AgentTool<typeof WriteTaskSchema> {
     return {
         name: "write_task",
-        label: "write task along with the capture to database.",
+        label: "write task along with the capture to database as atomic operation.",
         description:
             "Save a task originates from the user's input to the database, along with its raw input content as a capture. Noted that calling this tool will write both a capture and a pending task.",
         parameters: WriteTaskSchema,
@@ -68,62 +102,36 @@ export function createWriteTaskTool(store: PodStore): AgentTool<typeof WriteTask
                 return errResult;
             }
 
-            const title = params.title?.trim();
-            if (!title) throw new Error("A non-empty title is required for task captures.");
-
-            const rawContent = params.rawContent.trim();
-            if (!rawContent)
-                throw new Error(
-                    "Raw content cannot be empty or whitespace for storing capture as a task."
-                );
-            const sourceType = params.sourceType ?? SourceType.Text;
-
-            const captureId: UUID = randomUUID();
-            const taskId: UUID = randomUUID();
-
-            const description = params.description ? params.description.trim() : "";
-            const timeScope = params.timeScope ?? TimeScope.Day;
-
-            // QUESTION: Do we accept passed date as start/due date?
-            const { startDate, dueDate } = params;
-            const createdAt = Temporal.Now.instant().toString({ fractionalSecondDigits: 3 });
+            const { capture, task } = handleParams(params);
 
             logger.info(
-                `[Toolcall Execution] <writeTask> starts with title=${title}, captureId=${captureId}, taskId=${taskId}, sourceType=${sourceType}`
+                `[Toolcall Execution] <writeTask> starts with title=${task.title}, type=${task.type}, captureId=${capture.id}, taskId=${task.id}, sourceType=${capture.sourceType}, startDate=${task.type === TaskType.Interval ? task.startDate : null}, dueDate=${task.type !== TaskType.Undated ? task.dueDate : null}`
             );
 
             try {
-                store.writeTaskWithCapture(
-                    {
-                        id: captureId,
-                        raw_content: rawContent,
-                        source_type: sourceType,
-                        created_at: createdAt
-                    },
-                    {
-                        id: taskId,
-                        title,
-                        description,
-                        status: TaskStatus.Pending,
-                        time_scope: timeScope,
-                        start_date: startDate ?? null,
-                        due_date: dueDate ?? null,
-                        created_at: createdAt
-                    }
-                );
+                store.writeTaskWithCapture(capture, task);
 
                 return {
                     content: [
                         {
                             type: "text" as const,
-                            text: `Capture and task saved. Capture ID: ${captureId}; task ID: ${taskId}, task title: ${title}`
+                            text: `Capture and task saved. Capture ID: ${capture.id}; task ID: ${task.id}, task title: ${task.title}`
                         }
                     ],
-                    details: { captureId, taskId, rawContent, title, sourceType }
+                    details: { capture, task }
                 };
             } catch (error: unknown) {
-                logger.error((error as Error).message);
-                throw error;
+                logger.error(error);
+                return {
+                    isError: true,
+                    content: [
+                        {
+                            type: "text",
+                            text: error instanceof Error ? error.message : String(error)
+                        }
+                    ],
+                    details: params
+                };
             }
         }
     };

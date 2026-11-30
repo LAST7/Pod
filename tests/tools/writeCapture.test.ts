@@ -26,9 +26,9 @@ describe("write_capture tool", () => {
 
         expect(store.writeCapture).toHaveBeenCalledOnce();
         expect(vi.mocked(store.writeCapture).mock.calls[0]![0]).toMatchObject({
-            raw_content: "Remember this.",
-            source_type: "text",
-            created_at: expect.stringMatching(UTC_MILLIS)
+            rawContent: "Remember this.",
+            sourceType: "text",
+            createdAt: expect.stringMatching(UTC_MILLIS)
         });
         expect(result.isError).not.toBe(true);
     });

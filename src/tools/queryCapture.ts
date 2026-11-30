@@ -57,9 +57,9 @@ function formatCapture(capture: Capture): { type: "text"; text: string } {
         type: "text" as const,
         text: [
             `ID: ${capture.id}`,
-            `Raw Content: ${capture.raw_content}`,
-            `Source Type: ${capture.source_type}`,
-            `Created at: ${capture.created_at}`
+            `Raw Content: ${capture.rawContent}`,
+            `Source Type: ${capture.sourceType}`,
+            `Created at: ${capture.createdAt}`
         ].join("\n")
     };
 }

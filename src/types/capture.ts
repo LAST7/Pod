@@ -8,10 +8,10 @@ export enum SourceType {
 
 export interface Capture {
     id: UUID;
-    raw_content: string;
+    rawContent: string;
     // Q: maybe this could be constrained to a limited type?
-    source_type: string;
-    created_at: string;
+    sourceType: string;
+    createdAt: string;
 }
 
 export interface QueryCaptureOptions {

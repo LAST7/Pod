@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createQueryTaskInPeriodTool } from "#tools/queryTaskInPeriod.js";
 import type { PodStore } from "#types/store.js";
-import { TaskStatus, TimeScope } from "#types/task.js";
+import { TaskStatus, TaskType } from "#types/task.js";
 
 function createStore(): PodStore {
     return {
@@ -22,18 +22,18 @@ const period = {
 };
 
 const task = {
-    id: "task-1",
+    id: "123e4567-e89b-12d3-a456-426614174000",
+    type: TaskType.Interval,
     title: "Review tests",
     description: "Review unit tests",
     status: TaskStatus.Pending,
-    time_scope: TimeScope.Day,
-    start_date: "2026-01-09T00:00:00.000Z",
-    due_date: "2026-01-10T00:00:00.000Z",
-    created_at: "2026-01-01T00:00:00.000Z"
+    startDate: "2026-01-09T00:00:00.000Z",
+    dueDate: "2026-01-10T00:00:00.000Z",
+    createdAt: "2026-01-01T00:00:00.000Z"
 };
 
 describe("query_task_in_period tool", () => {
-    it("passes the period and limit to the store and reports the match count", async () => {
+    it("passes the period and limit to the store and formats the task", async () => {
         const store = createStore();
         vi.mocked(store.queryTasksInPeriod).mockReturnValue([task]);
 
@@ -45,7 +45,10 @@ describe("query_task_in_period tool", () => {
         expect(store.queryTasksInPeriod).toHaveBeenCalledWith({ ...period, limit: 5 });
         expect(result.isError).not.toBe(true);
         expect(result.content[0]?.text).toBe("Found 1 task(s):");
-        expect(result.content.map((item) => item.text).join("\n")).toContain("Title: Review tests");
+        expect(result.content.map((item) => item.text).join("\n")).toContain("Type: interval");
+        expect(result.content.map((item) => item.text).join("\n")).toContain(
+            "Start Date: 2026-01-09"
+        );
     });
 
     it("reports zero matches without error", async () => {
@@ -62,7 +65,6 @@ describe("query_task_in_period tool", () => {
     it("requires both period boundaries and does not query when one is missing", async () => {
         const store = createStore();
         const tool = createQueryTaskInPeriodTool(store);
-
         const missingEnd = await tool.execute("call-1", { start: period.start });
         const missingStart = await tool.execute("call-2", { end: period.end });
 
@@ -77,7 +79,6 @@ describe("query_task_in_period tool", () => {
             ...period,
             limit
         });
-
         expect(result.isError).toBe(true);
         expect(store.queryTasksInPeriod).not.toHaveBeenCalled();
     });
@@ -87,7 +88,6 @@ describe("query_task_in_period tool", () => {
         vi.mocked(store.queryTasksInPeriod).mockImplementation(() => {
             throw new Error("database is closed");
         });
-
         const result = await createQueryTaskInPeriodTool(store).execute("call-1", period);
 
         expect(result.isError).toBe(true);

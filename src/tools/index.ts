@@ -11,7 +11,8 @@ import { createWriteCaptureTool } from "./writeCapture.js";
 import { createGetTimeTool } from "./getTime.js";
 
 export function createTools(store: PodStore): Array<AgentTool> {
-    // BAD: this is exposing the DB interface a bit too much
+    // BAD: this is exposing the DB interface too much
+    // Should expose the required functions for each tool instead of all
     const queryTaskTool: AgentTool = createQueryTaskTool(store);
     const queryTaskByIdTool: AgentTool = createQueryTaskByIdTool(store);
     const queryTaskInPeriodTool: AgentTool = createQueryTaskInPeriodTool(store);

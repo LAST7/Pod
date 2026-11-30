@@ -9,22 +9,36 @@ export enum TaskStatus {
     Abandon = "abandon"
 }
 
-export enum TimeScope {
-    Day = "day",
-    Week = "week",
-    Month = "month"
+export enum TaskType {
+    Point = "point",
+    Interval = "interval",
+    Undated = "undated"
 }
 
-export interface Task {
+interface BasicTask {
     id: UUID;
     title: string;
     description: string;
     status: TaskStatus;
-    time_scope: TimeScope;
-    start_date: string | null;
-    due_date: string | null;
-    created_at: string;
+    createdAt: string;
 }
+
+export interface IntervalTask extends BasicTask {
+    type: TaskType.Interval;
+    startDate: string;
+    dueDate: string;
+}
+
+export interface PointTask extends BasicTask {
+    type: TaskType.Point;
+    dueDate: string;
+}
+
+export interface UndatedTask extends BasicTask {
+    type: TaskType.Undated;
+}
+
+export type Task = IntervalTask | PointTask | UndatedTask;
 
 export interface QueryTaskOptions {
     title?: string;

@@ -2,19 +2,40 @@ import { UUID } from "node:crypto";
 
 import Format from "typebox/format";
 
-import type { Capture, QueryCaptureOptions } from "#types/capture.js";
+import type { Capture, QueryCaptureOptions, SourceType } from "#types/capture.js";
 import type { CaptureStore } from "#types/store.js";
 import type { Database } from "better-sqlite3";
+
+interface CaptureRow {
+    id: string;
+    raw_content: string;
+    source_type: string;
+    created_at: string;
+}
+
+const CAPTURE_ROW_COLUMNS = "id, raw_content, source_type, created_at";
+
+function toCapture(row: CaptureRow): Capture {
+    // TODO: type check
+    return {
+        id: row.id as UUID,
+        rawContent: row.raw_content ?? "",
+        sourceType: row.source_type as SourceType,
+        createdAt: row.created_at
+    };
+}
 
 export function createSqliteCaptureStore(db: Database): CaptureStore {
     return {
         queryCaptureById(id: UUID) {
-            return db
+            const rows = db
                 .prepare(`
-                    SELECT * FROM Captures
+                    SELECT ${CAPTURE_ROW_COLUMNS} FROM Captures
                     WHERE id = @id
                 `)
-                .all({ id }) as Array<Capture>;
+                .all({ id }) as Array<CaptureRow>;
+
+            return rows.map(toCapture);
         },
         queryCaptures(options: QueryCaptureOptions) {
             const { source_type, before, after, limit } = options;
@@ -45,20 +66,22 @@ export function createSqliteCaptureStore(db: Database): CaptureStore {
 
             const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-            return db
+            const rows = db
                 .prepare(`
-                    SELECT * FROM Captures
+                    SELECT ${CAPTURE_ROW_COLUMNS} FROM Captures
                     ${whereClause}
                     ORDER BY created_at DESC
                     LIMIT @limit
                 `)
-                .all(params) as Array<Capture>;
+                .all(params) as Array<CaptureRow>;
+
+            return rows.map(toCapture);
         },
 
         writeCapture(capture: Capture) {
             db.prepare(
                 "INSERT INTO captures (id, raw_content, source_type, created_at) VALUES (?, ?, ?, ?)"
-            ).run(capture.id, capture.raw_content, capture.source_type, capture.created_at);
+            ).run(capture.id, capture.rawContent, capture.sourceType, capture.createdAt);
         }
     };
 }

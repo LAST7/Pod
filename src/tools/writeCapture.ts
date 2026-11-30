@@ -50,9 +50,9 @@ export function createWriteCaptureTool(store: PodStore): AgentTool<typeof WriteC
             try {
                 store.writeCapture({
                     id: captureId,
-                    raw_content: rawContent,
-                    source_type: sourceType,
-                    created_at: createdAt
+                    rawContent,
+                    sourceType,
+                    createdAt
                 });
 
                 return {

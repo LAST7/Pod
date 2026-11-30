@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createQueryTaskTool } from "#tools/queryTask.js";
 import type { PodStore } from "#types/store.js";
-import { TaskStatus, TimeScope } from "#types/task.js";
+import { TaskStatus, TaskType } from "#types/task.js";
 
 function createStore(): PodStore {
     return {
@@ -17,46 +17,63 @@ function createStore(): PodStore {
 }
 
 const task = {
-    id: "task-1",
+    id: "123e4567-e89b-12d3-a456-426614174000",
+    type: TaskType.Undated,
     title: "Review tests",
     description: "Review unit tests",
     status: TaskStatus.Pending,
-    time_scope: TimeScope.Day,
-    start_date: null,
-    due_date: null,
-    created_at: "2026-01-01T00:00:00.000Z"
+    createdAt: "2026-01-01T00:00:00.000Z"
 };
 
 describe("query_task tool", () => {
-    it("uses the exact-id lookup for a UUID", async () => {
+    it("passes supported filters and limit to the store", async () => {
         const store = createStore();
-        vi.mocked(store.queryTaskById).mockReturnValue([task]);
+        vi.mocked(store.queryTasks).mockReturnValue([task]);
 
         const result = await createQueryTaskTool(store).execute("call-1", {
-            id: "123e4567-e89b-12d3-a456-426614174000"
+            title: "Review tests",
+            status: TaskStatus.Pending,
+            limit: 10
         });
 
-        expect(store.queryTaskById).toHaveBeenCalledWith("123e4567-e89b-12d3-a456-426614174000");
-        expect(store.queryTasks).not.toHaveBeenCalled();
-        expect(result.content.map((item) => item.text).join("\n")).toContain("Review tests");
+        expect(store.queryTasks).toHaveBeenCalledWith({
+            title: "Review tests",
+            status: TaskStatus.Pending,
+            limit: 10
+        });
+        expect(store.queryTaskById).not.toHaveBeenCalled();
+        expect(result.content.map((item) => item.text).join("\n")).toContain("Type: undated");
     });
 
-    it("returns a tool error for invalid parameters and does not query", async () => {
+    it("rejects invalid parameters without querying", async () => {
         const store = createStore();
         const result = await createQueryTaskTool(store).execute("call-1", { limit: -1 });
 
         expect(result.isError).toBe(true);
         expect(store.queryTasks).not.toHaveBeenCalled();
-        expect(store.queryTaskById).not.toHaveBeenCalled();
     });
 
-    it("rejects the removed before/after parameters without querying", async () => {
+    it("rejects removed id and period parameters", async () => {
         const store = createStore();
-        const result = await createQueryTaskTool(store).execute("call-1", {
-            before: "2026-01-01T00:00:00.000Z"
+        const tool = createQueryTaskTool(store);
+
+        const idResult = await tool.execute("call-1", { id: task.id });
+        const periodResult = await tool.execute("call-2", { before: "2026-01-01T00:00:00.000Z" });
+
+        expect(idResult.isError).toBe(true);
+        expect(periodResult.isError).toBe(true);
+        expect(store.queryTasks).not.toHaveBeenCalled();
+    });
+
+    it("returns store failures as tool errors", async () => {
+        const store = createStore();
+        vi.mocked(store.queryTasks).mockImplementation(() => {
+            throw new Error("database is closed");
         });
 
+        const result = await createQueryTaskTool(store).execute("call-1", {});
+
         expect(result.isError).toBe(true);
-        expect(store.queryTasks).not.toHaveBeenCalled();
+        expect(result.content[0]?.text).toContain("database is closed");
     });
 });

@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     id TEXT PRIMARY KEY,
     capture_id TEXT REFERENCES captures (id) ON DELETE SET NULL,
     parent_id TEXT REFERENCES tasks (id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
     title TEXT NOT NULL,
     description TEXT,
     status TEXT NOT NULL DEFAULT 'pending',
