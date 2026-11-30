@@ -1,4 +1,4 @@
-import { Task, TaskType } from "#types/task.js";
+import { Task, TaskStatus, TaskType } from "#types/task.js";
 import { formatLocalDateTime, getLocalDateTimeInfo } from "./time.js";
 
 export function taskDateColumns(task: Task): { startDate: string | null; dueDate: string | null } {
@@ -38,6 +38,8 @@ export function formatTask(task: Task): { type: "text"; text: string } {
             break;
     }
 
+    const abandonReason = task.status === TaskStatus.Abandon ? task.abandonReason : null;
+
     // BAD: poor performance, but whatever
     return {
         type: "text" as const,
@@ -49,8 +51,11 @@ export function formatTask(task: Task): { type: "text"; text: string } {
             `Description: ${task.description}`,
             `Start Date: ${startDate ? formatLocalDateTime(startDate).toString() : null}`,
             `Due Date: ${dueDate ? formatLocalDateTime(dueDate).toString() : null}`,
-            dueInfo ? `Days Remain: ${dueInfo.daysRemain}` : null,
-            dueInfo ? `Hous Remain: ${dueInfo.hoursRemain}` : null,
+            // Remaining (truncated): 3 days | exact: 72h 10m`
+            dueInfo
+                ? `Remaining (truncated): ${dueInfo.daysRemain} days | exact: ${dueInfo.hoursRemain} hour(s) ${dueInfo.additionalMin} min(s).`
+                : null,
+            abandonReason ? `Abandon Reason: ${abandonReason}` : null,
             `Created at: ${formatLocalDateTime(task.createdAt).toString()}`
         ].join("\n")
     };

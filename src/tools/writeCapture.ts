@@ -39,7 +39,10 @@ export function createWriteCaptureTool(store: PodStore): AgentTool<typeof WriteC
 
             const captureId: UUID = randomUUID();
             const rawContent = params.rawContent.trim();
-            if (!rawContent) throw new Error("Raw content cannot be empty or whitespace.");
+            if (!rawContent)
+                throw new Error(
+                    "Raw content cannot be empty or whitespace. DB interaction is not performed."
+                );
             const sourceType = params.sourceType ?? SourceType.Text;
             const createdAt = Temporal.Now.instant().toString({ fractionalSecondDigits: 3 });
 

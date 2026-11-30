@@ -25,7 +25,9 @@ function handleParams(params: Static<typeof WriteTaskSchema>): CaptureAndTask {
 
     const rawContent = params.rawContent.trim();
     if (!rawContent)
-        throw new Error("Raw content cannot be empty or whitespace for storing capture as a task.");
+        throw new Error(
+            "Raw content cannot be empty or whitespace for storing capture as a task. DB interaction is not performed."
+        );
     const sourceType = params.sourceType ?? SourceType.Text;
 
     const captureId: UUID = randomUUID();
@@ -47,11 +49,17 @@ function handleParams(params: Static<typeof WriteTaskSchema>): CaptureAndTask {
         title,
         description,
         status: TaskStatus.Pending,
+        abandonReason: null,
         createdAt: createdAt
     };
 
     switch (params.type) {
         case TaskType.Interval:
+            if (params.dueDate < params.startDate) {
+                throw new Error(
+                    "A task with due date earlier than its start date is not allowed. DB interaction is not performed."
+                );
+            }
             const intervalTask: IntervalTask = {
                 ...taskShared,
                 type: params.type,

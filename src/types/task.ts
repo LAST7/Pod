@@ -20,6 +20,7 @@ interface BasicTask {
     title: string;
     description: string;
     status: TaskStatus;
+    abandonReason: string | null;
     createdAt: string;
 }
 
@@ -50,4 +51,17 @@ export interface TaskPeriodOptions {
     start: string;
     end: string;
     limit?: number;
+}
+
+export interface GeneralTaskUpdate {
+    title?: string;
+    description?: string;
+}
+
+export interface TaskTimeUpdate {
+    period:
+        | { type: TaskType.Interval; startDate?: string; dueDate?: string }
+        | { type: TaskType.Point; dueDate: string }
+        | { type: TaskType.Undated };
+    defer: boolean;
 }

@@ -9,6 +9,10 @@ import { createQueryCaptureTool } from "./queryCapture.js";
 import { createWriteTaskTool } from "./writeTask.js";
 import { createWriteCaptureTool } from "./writeCapture.js";
 import { createGetTimeTool } from "./getTime.js";
+import { createUpdateTaskGeneralTool } from "./updateTask/general.js";
+import { createUpdateTaskStatusTool } from "./updateTask/updateTask.js";
+import { createUpdateTaskTimeTool } from "./updateTask/time.js";
+import { createDeleteTaskTool } from "./deleteTask.js";
 
 export function createTools(store: PodStore): Array<AgentTool> {
     // BAD: this is exposing the DB interface too much
@@ -21,6 +25,10 @@ export function createTools(store: PodStore): Array<AgentTool> {
     const writeCaptureTool: AgentTool = createWriteCaptureTool(store);
 
     const getTimeTool: AgentTool = createGetTimeTool();
+    const updateTaskGeneralTool: AgentTool = createUpdateTaskGeneralTool(store);
+    const updateTaskStatusTool: AgentTool = createUpdateTaskStatusTool(store);
+    const updateTaskTimeTool: AgentTool = createUpdateTaskTimeTool(store);
+    const deleteTaskTool: AgentTool = createDeleteTaskTool(store);
 
     return [
         queryTaskTool,
@@ -29,6 +37,10 @@ export function createTools(store: PodStore): Array<AgentTool> {
         queryCaptureTool,
         writeTaskTool,
         writeCaptureTool,
-        getTimeTool
-    ] satisfies Array<AgentTool>;
+        getTimeTool,
+        updateTaskGeneralTool,
+        updateTaskStatusTool,
+        updateTaskTimeTool,
+        deleteTaskTool
+    ];
 }
